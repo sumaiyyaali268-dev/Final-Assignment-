@@ -1,0 +1,588 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="description" content="A digital narrative about smartphone impact on biological rhythms.">
+    <meta name="theme-color" content="#0d0d10">
+    <meta property="og:title" content="Sleepless | Digital Narrative">
+    <meta property="og:description" content="Visualizing the impact of screen time on your biology.">
+    <meta property="og:type" content="website">
+
+    <title>Sleepless | Digital Narrative</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/gh/studio-freight/lenis@1.0.29/bundled/lenis.min.js"></script>
+    
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;500;600;700&family=Poppins:wght@300;400;500;600&family=Space+Mono&display=swap" rel="stylesheet">
+
+    <style>
+        :root {
+            --bg-dark: #0d0d10;
+            --text-main: #e2e8f0;
+            --accent-purple: #a855f7;
+            --accent-pink: #d946ef;
+            --accent-indigo: #6366f1;
+            --accent-green: #22c55e;
+            --accent-red: #ef4444;
+        }
+
+        /* --- CORE --- */
+        body {
+            background-color: var(--bg-dark);
+            color: var(--text-main);
+            font-family: 'Poppins', sans-serif;
+            overflow-x: hidden;
+            margin: 0; padding: 0;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        /* --- PRELOADER --- */
+        #preloader {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: #000; z-index: 99999;
+            display: flex; justify-content: center; align-items: center;
+            flex-direction: column;
+            transition: opacity 0.5s ease;
+            pointer-events: none;
+        }
+        .loader-bar {
+            width: 200px; height: 2px; background: #333; margin-top: 10px; position: relative;
+        }
+        .loader-progress {
+            width: 0%; height: 100%; background: var(--accent-green);
+            animation: loadProgress 2s ease-out forwards;
+        }
+        @keyframes loadProgress { 0% { width: 0%; } 100% { width: 100%; } }
+
+        /* --- SMOOTH SCROLL --- */
+        html.lenis { height: auto; }
+        .lenis.lenis-smooth { scroll-behavior: auto; }
+        .lenis.lenis-smooth [data-lenis-prevent] { overscroll-behavior: contain; }
+        .lenis.lenis-stopped { overflow: hidden; }
+
+        /* --- TYPOGRAPHY --- */
+        .font-pixel { font-family: 'Pixelify Sans', sans-serif; }
+        .font-mono { font-family: 'Space Mono', monospace; }
+
+        /* --- ATMOSPHERICS --- */
+        .full-screen-fix {
+            position: fixed; top: 0; left: 0; width: 100%; 
+            height: 100vh; height: 100dvh; 
+            pointer-events: none; z-index: 55;
+        }
+        .vignette { background: radial-gradient(circle, rgba(0,0,0,0) 60%, rgba(0,0,0,0.8) 100%); z-index: 55; }
+        .scanlines {
+            background: linear-gradient(to bottom, rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.25) 50%), linear-gradient(90deg, rgba(255, 0, 0, 0.06), rgba(0, 255, 0, 0.02), rgba(0, 0, 255, 0.06));
+            background-size: 100% 4px, 6px 100%;
+            z-index: 50; opacity: 0.5;
+        }
+        @keyframes flicker {
+            0% { opacity: 0.97; } 5% { opacity: 0.95; } 10% { opacity: 0.9; } 50% { opacity: 0.95; } 100% { opacity: 0.97; }
+        }
+        .crt-flicker { animation: flicker 0.15s infinite; }
+
+        #particleCanvas {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            pointer-events: none; z-index: 1; opacity: 0.6;
+        }
+
+        /* --- UI OVERLAY --- */
+        #start-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: #0d0d10; z-index: 10000;
+            display: none; 
+            flex-direction: column; justify-content: center; align-items: center;
+            transition: opacity 1s ease;
+        }
+        .input-group input {
+            background: transparent; border: none; border-bottom: 2px solid var(--accent-purple);
+            color: #fff; font-family: 'Pixelify Sans', sans-serif; font-size: 2rem;
+            width: 100px; text-align: center; outline: none; margin-top: 1rem;
+        }
+        input::-webkit-outer-spin-button, input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+        input[type=number] { -moz-appearance: textfield; }
+
+        .btn-start {
+            margin-top: 2rem; padding: 1rem 3rem; 
+            background: var(--accent-purple); color: #000; border: none;
+            font-family: 'Pixelify Sans', sans-serif; font-weight: bold; letter-spacing: 2px;
+            cursor: pointer; transition: transform 0.2s;
+            clip-path: polygon(0 0, 100% 0, 100% 85%, 95% 100%, 0 100%);
+        }
+        .btn-start:hover { transform: scale(1.05); filter: drop-shadow(0 0 10px var(--accent-purple)); }
+
+        .audio-toggle {
+            position: fixed; top: 20px; left: 20px; z-index: 9999;
+            color: #555; cursor: pointer; font-size: 0.8rem; font-family: 'Space Mono'; letter-spacing: 1px;
+            transition: color 0.3s ease;
+        }
+        .audio-toggle.active { color: var(--accent-green); text-shadow: 0 0 8px rgba(34, 197, 94, 0.4); }
+
+        /* --- SCROLLYTELLING ELEMENTS --- */
+        .main-content { margin-right: 0; }
+        @media (min-width: 768px) { .main-content { margin-right: 8rem; } }
+
+        .story-section { 
+            position: relative; padding: 10vh 0; min-height: 100vh;
+            display: flex; flex-direction: column; justify-content: center;
+        }
+
+        .sticky-graphic {
+            position: sticky; top: 15vh;
+            height: 60vh; width: 100%; max-width: 800px;
+            margin: 0 auto; display: flex; justify-content: center; align-items: center;
+            z-index: 2;
+        }
+
+        .step-container {
+            position: relative; z-index: 10;
+            max-width: 450px; margin-left: auto; margin-right: auto; padding-bottom: 30vh;
+            perspective: 1000px;
+        }
+        @media (min-width: 1024px) { .step-container { margin-left: 50%; } }
+
+        .step {
+            background: rgba(13, 13, 16, 0.9);
+            backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            padding: 2rem; margin-bottom: 80vh;
+            border-radius: 0px; opacity: 0.2;
+            transform-style: preserve-3d;
+            transform: translateY(30px); 
+            transition: opacity 0.6s ease, transform 0.1s ease-out;
+            will-change: transform;
+            border-left: 2px solid transparent;
+        }
+
+        .step.active {
+            opacity: 1; transform: translateY(0);
+            border-left: 4px solid var(--accent-purple);
+            box-shadow: 0 0 30px rgba(168, 85, 247, 0.1);
+        }
+
+        .step[data-theme="morning"].active { border-left-color: var(--accent-purple); }
+        .step[data-theme="day"].active { border-left-color: var(--accent-red); }
+        .step[data-theme="night"].active { border-left-color: var(--accent-indigo); }
+        
+        body.grayscale-active { filter: grayscale(100%) contrast(1.2); }
+
+        /* --- ANIMATIONS --- */
+        .radar-box {
+            position: relative; width: 12rem; height: 12rem;
+            border: 1px solid rgba(168, 85, 247, 0.3); background: rgba(168, 85, 247, 0.05);
+            display: flex; justify-content: center; align-items: center; overflow: hidden;
+        }
+        .radar-sweep {
+            position: absolute; width: 100%; height: 100%;
+            background: conic-gradient(from 0deg, transparent 0deg, rgba(168, 85, 247, 0.4) 360deg);
+            animation: radar-spin 2s linear infinite; border-radius: 50%;
+        }
+        @keyframes radar-spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+        
+        .glitch { position: relative; }
+        .glitch::before, .glitch::after {
+            content: attr(data-text); position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: var(--bg-dark);
+        }
+        .glitch::before {
+            left: 2px; text-shadow: -1px 0 #ff00c1; clip-path: inset(44% 0 61% 0);
+            animation: glitch-anim 2.5s infinite linear alternate-reverse;
+        }
+        .glitch::after {
+            left: -2px; text-shadow: -1px 0 #00fff9; clip-path: inset(50% 0 30% 0);
+            animation: glitch-anim 3s infinite linear alternate-reverse;
+        }
+        @keyframes glitch-anim { 0% { clip-path: inset(20% 0 80% 0); } 100% { clip-path: inset(30% 0 20% 0); } }
+
+        .sidebar-scroll::-webkit-scrollbar { width: 4px; }
+        .sidebar-scroll::-webkit-scrollbar-track { background: #1a1a1a; }
+        .sidebar-scroll::-webkit-scrollbar-thumb { background: #4c1d95; border-radius: 2px; }
+        
+        .log-item { opacity: 0.3; transition: all 0.3s ease; }
+        .log-item.active-log { opacity: 1; color: var(--accent-green); text-shadow: 0 0 8px var(--accent-green); font-weight: bold; transform: scale(1.1); }
+
+    </style>
+</head>
+<body class="selection:bg-purple-500 selection:text-white crt-flicker">
+
+    <div id="preloader">
+        <div class="font-mono text-green-500 text-sm">INITIALIZING SYSTEM...</div>
+        <div class="loader-bar"><div class="loader-progress"></div></div>
+    </div>
+
+    <div class="vignette full-screen-fix"></div>
+    <div class="scanlines full-screen-fix"></div>
+
+    <div id="start-overlay">
+        <div class="font-pixel text-4xl text-purple-400 mb-2">SLEEPLESS</div>
+        <div class="font-mono text-xs text-gray-500 mb-8 tracking-widest">DIGITAL_NARRATIVE_FINAL</div>
+        <div class="text-center">
+            <p class="font-mono text-sm text-gray-400">INPUT DAILY SCREEN TIME (HOURS)</p>
+            <div class="input-group">
+                <input type="number" id="userTime" value="6" min="1" max="24" aria-label="Daily Screen Time" onkeypress="return (event.charCode >= 48 && event.charCode <= 57)" onpaste="return false">
+            </div>
+        </div>
+        <button class="btn-start" onclick="startExperience()">INITIATE_LOG</button>
+        <p class="mt-4 font-mono text-[10px] text-gray-600">* Audio required</p>
+    </div>
+
+    <div class="audio-toggle font-mono">AUDIO: <span id="audioStatus">OFF</span></div>
+    <canvas id="particleCanvas"></canvas>
+
+    <aside class="hidden md:block fixed right-0 top-0 bottom-0 w-32 bg-black/40 backdrop-blur-sm border-l border-white/5 z-40 sidebar-scroll overflow-y-auto">
+        <div class="flex flex-col items-center py-8 gap-2 min-h-full" id="sidebar-content">
+            <div class="text-[10px] text-purple-500/50 font-mono tracking-widest mb-4">LOG_START</div>
+            <div class="mt-auto pb-4 pt-8 text-[10px] text-purple-500/50 font-mono">END_LOG</div>
+        </div>
+    </aside>
+
+    <main class="main-content relative z-20">
+
+        <header class="story-section text-center">
+            <div class="inline-block border-2 border-white/10 bg-black/30 backdrop-blur-sm p-6 rounded-lg mb-8">
+                <h1 id="header-title" class="text-4xl md:text-6xl font-pixel tracking-wide uppercase leading-none text-white drop-shadow-lg mb-2 glitch" data-text="Subject: 001">
+                    Subject: <span id="userId">001</span>
+                </h1>
+                <h2 class="text-2xl md:text-3xl font-bold tracking-widest text-transparent bg-clip-text bg-gradient-to-r from-purple-200 to-gray-400 uppercase font-pixel">Sleepless</h2>
+            </div>
+            
+            <p class="font-mono text-sm text-gray-400 mt-4 max-w-md mx-auto">
+                CALCULATING IMPACT BASED ON <span id="displayTime" class="text-purple-400 font-bold">...</span> HOURS/DAY.
+                <br><span id="lifeLoss" class="text-pink-400">System Analysis Pending...</span>
+            </p>
+
+            <div class="mt-12 mx-auto radar-box">
+                 <div class="radar-sweep"></div>
+                 <span class="relative font-mono text-purple-300 text-xs z-10 bg-black px-1">SCROLL_TO_DIAGNOSE</span>
+            </div>
+        </header>
+
+        <section class="story-section" id="sec-morning">
+            <div class="sticky-graphic"><canvas id="chartMorning"></canvas></div>
+            <div class="step-container">
+                <div class="step tilt-card" data-chart="morning" data-theme="morning" data-index="0">
+                    <div class="absolute -top-3 left-6 bg-purple-600 text-black text-xs font-bold px-2 py-1 font-mono">LOG_01: WAKE_UP</div>
+                    <h2 class="font-pixel text-2xl mb-2">07:30 AM</h2>
+                    <span class="block text-4xl font-pixel text-purple-400 mb-4 count-up" data-target="80" data-suffix="%">0%</span>
+                    <p class="text-gray-300 text-sm">Of people check their phone before peeing. The chart shows your cortisol spike vs natural awakening.</p>
+                </div>
+                <div class="step tilt-card" data-chart="morning" data-theme="morning" data-index="1">
+                    <h2 class="font-pixel text-2xl mb-2">Artificial Anxiety</h2>
+                    <span class="block text-4xl font-pixel text-purple-400 mb-4 count-up" data-target="400" data-suffix="%">+0%</span>
+                    <p class="text-gray-300 text-sm">Instant notifications trigger a defensive "fight or flight" response. You start the day in defense mode.</p>
+                </div>
+            </div>
+        </section>
+
+        <section class="story-section" id="sec-day">
+            <div class="sticky-graphic"><canvas id="chartDay"></canvas></div>
+            <div class="step-container">
+                <div class="step tilt-card" data-chart="day" data-theme="day" data-index="0">
+                    <div class="absolute -top-3 left-6 bg-red-500 text-black text-xs font-bold px-2 py-1 font-mono">LOG_02: FRAGMENTATION</div>
+                    <h2 class="font-pixel text-2xl mb-2">Micro-Distractions</h2>
+                    <span class="block text-4xl font-pixel text-red-400 mb-4 count-up" data-target="150" data-suffix=" times">0 times</span>
+                    <p class="text-gray-300 text-sm">The average user unlocks their phone 150 times a day. The chart tracks your focus (line) vs interruptions (bars).</p>
+                </div>
+                <div class="step tilt-card" data-chart="day" data-theme="day" data-index="1">
+                    <h2 class="font-pixel text-2xl mb-2">Cognitive Cost</h2>
+                    <p class="text-gray-300 text-sm">Every notification costs you 23 minutes of deep focus. You aren't multitasking; you are micro-failing.</p>
+                </div>
+            </div>
+        </section>
+
+        <section class="story-section" id="sec-night">
+            <div class="sticky-graphic"><canvas id="chartNight"></canvas></div>
+            <div class="step-container">
+                <div class="step tilt-card" data-chart="night" data-theme="night" data-index="0">
+                    <div class="absolute -top-3 left-6 bg-indigo-500 text-black text-xs font-bold px-2 py-1 font-mono">LOG_03: DOOMSCROLL</div>
+                    <h2 class="font-pixel text-2xl mb-2">The Infinite Well</h2>
+                    <span class="block text-4xl font-pixel text-indigo-400 mb-4">Diminishing Returns</span>
+                    <p class="text-gray-300 text-sm">The chart shows "Time Spent" vs "Satisfaction". After 15 minutes, joy plummets while addiction stays high.</p>
+                </div>
+                <div class="step tilt-card" data-chart="night" data-theme="night" data-index="1">
+                    <h2 class="font-pixel text-2xl mb-2">Sleep Deletion</h2>
+                    <span class="block text-4xl font-pixel text-indigo-400 mb-4 count-up" data-target="55" data-suffix="% drop">-0%</span>
+                    <p class="text-gray-300 text-sm">Melatonin is blocked. You are "Doomscrolling"—searching for a feeling of satisfaction that the algorithm will never provide.</p>
+                </div>
+            </div>
+        </section>
+
+        <section class="story-section text-center">
+            <div class="step-container">
+                <div class="step active border-l-0 border-t-4 border-t-green-500" data-theme="solution">
+                    <h2 class="font-pixel text-3xl mb-4">Break The Loop</h2>
+                    <p class="text-green-500 font-pixel text-xl mb-4">THE GRAYSCALE FIX</p>
+                    <p class="text-gray-400 text-sm mb-6">Color is data. Color is dopamine. Turn it off.</p>
+                    <button class="px-6 py-3 border border-green-500 text-green-500 font-mono text-xs hover:bg-green-500 hover:text-black transition-colors" onclick="toggleGrayscale()">
+                        SIMULATE_RELIEF
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <footer class="py-12 w-full text-center border-t border-white/5 mt-10">
+            <p class="font-mono text-xs text-gray-500 tracking-widest hover:text-purple-400 transition-colors duration-300">
+                DATA VISUALISATION BY <span class="text-purple-500">SUMAIYYA ALI</span>
+            </p>
+        </footer>
+
+    </main>
+
+    <script>
+        // --- 1. CONFIG & PRELOADER ---
+        const isMobile = window.innerWidth < 768;
+        let currentTheme = 'morning';
+        
+        window.addEventListener('load', () => {
+            setTimeout(() => {
+                const preloader = document.getElementById('preloader');
+                preloader.style.opacity = '0';
+                setTimeout(() => {
+                    preloader.style.display = 'none';
+                    document.getElementById('start-overlay').style.display = 'flex';
+                }, 500);
+            }, 1500);
+            
+            generateSidebar();
+        });
+
+        // --- 2. AUDIO ENGINE ---
+        let audioCtx, osc1, osc2, gainNode, isMuted = true;
+
+        function initAudio() {
+            try {
+                const AudioContext = window.AudioContext || window.webkitAudioContext;
+                audioCtx = new AudioContext();
+                gainNode = audioCtx.createGain();
+                gainNode.connect(audioCtx.destination);
+                gainNode.gain.value = 0.05;
+
+                osc1 = audioCtx.createOscillator(); osc1.type = 'sawtooth'; osc1.frequency.value = 50; osc1.connect(gainNode); osc1.start();
+                osc2 = audioCtx.createOscillator(); osc2.type = 'sine'; osc2.frequency.value = 0; osc2.connect(gainNode); osc2.start();
+                
+                isMuted = false;
+                document.getElementById('audioStatus').innerText = "ON";
+                document.querySelector('.audio-toggle').classList.add('active');
+            } catch (e) {
+                console.log("Audio failed to initialize:", e);
+                document.getElementById('audioStatus').innerText = "ERROR";
+            }
+        }
+
+        function updateAudio(theme) {
+            if(!audioCtx || isMuted) return;
+            if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+            
+            const now = audioCtx.currentTime;
+            if(theme === 'morning') { osc1.frequency.linearRampToValueAtTime(60, now+1); osc2.frequency.linearRampToValueAtTime(0, now+1); }
+            else if (theme === 'day') { osc1.frequency.linearRampToValueAtTime(80, now+2); osc2.frequency.linearRampToValueAtTime(800, now+2); }
+            else if (theme === 'night') { osc1.frequency.linearRampToValueAtTime(40, now+2); osc2.frequency.linearRampToValueAtTime(10000, now+2); }
+        }
+
+        // --- 3. CONTROLLER & INPUT SANITIZATION ---
+        function startExperience() {
+            let inputVal = document.getElementById('userTime').value;
+            let hours = parseFloat(inputVal);
+
+            if (isNaN(hours) || hours <= 0) hours = 6;
+            if (hours > 24) hours = 24;
+
+            const yearsLost = Math.round((hours * 365 * 60) / (24 * 365));
+            const subId = Math.floor(Math.random() * 900) + 100;
+
+            document.getElementById('displayTime').innerText = hours;
+            document.getElementById('lifeLoss').innerText = `YOU WILL LOSE ${yearsLost} YEARS TO THIS SCREEN.`;
+            
+            const idText = "SUB_" + subId;
+            document.getElementById('userId').innerText = idText;
+            document.getElementById('header-title').setAttribute('data-text', "Subject: " + idText);
+
+            initAudio();
+            document.getElementById('start-overlay').style.opacity = '0';
+            setTimeout(() => { document.getElementById('start-overlay').style.display = 'none'; }, 1000);
+        }
+
+        function toggleGrayscale() { document.body.classList.toggle('grayscale-active'); }
+
+        // --- 4. PARTICLES (Refined for Resize) ---
+        const canvas = document.getElementById('particleCanvas');
+        const ctx = canvas.getContext('2d');
+        let particles = [];
+        
+        function resizeCanvas() { 
+            const dpr = window.devicePixelRatio || 1;
+            canvas.width = window.innerWidth * dpr; 
+            canvas.height = window.innerHeight * dpr;
+            ctx.scale(dpr, dpr);
+            initParticles(isMobile ? 30 : 50, currentTheme);
+        }
+        window.addEventListener('resize', resizeCanvas); 
+        const dpr = window.devicePixelRatio || 1;
+        canvas.width = window.innerWidth * dpr; 
+        canvas.height = window.innerHeight * dpr;
+        ctx.scale(dpr, dpr);
+
+        class Particle {
+            constructor(theme) {
+                this.x = Math.random() * window.innerWidth; 
+                this.y = window.innerHeight + Math.random() * 100;
+                this.size = Math.random() * 3 + 1; 
+                this.speed = Math.random() * 2 + 0.5; 
+                this.alpha = Math.random() * 0.5; 
+                this.theme = theme;
+            }
+            update() { this.y -= this.speed; if(this.y < -10) this.y = window.innerHeight + 10; }
+            draw() {
+                ctx.fillStyle = `rgba(255, 255, 255, ${this.alpha})`; ctx.beginPath();
+                if(this.theme === 'morning') ctx.rect(this.x, this.y, this.size * 4, this.size * 2);
+                else ctx.arc(this.x, this.y, this.size, 0, Math.PI*2);
+                ctx.fill();
+            }
+        }
+        
+        function initParticles(count, theme) { 
+            particles = []; 
+            const finalCount = isMobile ? Math.floor(count / 2) : count;
+            for(let i=0; i<finalCount; i++) particles.push(new Particle(theme)); 
+        }
+        initParticles(50, 'morning');
+        
+        function animate() { 
+            ctx.clearRect(0,0,window.innerWidth, window.innerHeight); 
+            particles.forEach(p => { p.update(); p.draw(); }); 
+            requestAnimationFrame(animate); 
+        }
+        animate();
+
+        // --- 5. CHARTS (FIX: Safety Check) ---
+        if (typeof Chart !== 'undefined') {
+            Chart.defaults.color = '#666'; Chart.defaults.font.family = 'Space Mono';
+            const retroTooltip = {
+                backgroundColor: '#000', titleColor: '#fff', bodyColor: '#fff', borderColor: '#fff', borderWidth: 1, cornerRadius: 0, displayColors: false, callbacks: { label: (c) => `> ${c.raw} ${c.dataset.label}` }
+            };
+
+            if (!window.charts) window.charts = {};
+
+            const ctxM = document.getElementById('chartMorning').getContext('2d');
+            window.charts.morning = new Chart(ctxM, {
+                type: 'bar',
+                data: { labels: ['Natural Wake', 'Phone Check', 'Email', 'Socials'], datasets: [{ label: 'Stress Units', data: [15, 85, 65, 55], backgroundColor: ['#22c55e', '#a855f7', '#a855f7', '#a855f7'], borderWidth: 2, borderColor: '#000' }] },
+                options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: retroTooltip }, scales: { x: { grid: {display: false} }, y: { display: true, grid: {color:'#222'} } } }
+            });
+
+            const ctxD = document.getElementById('chartDay').getContext('2d');
+            window.charts.day = new Chart(ctxD, {
+                type: 'bar',
+                data: { labels: ['9AM', '10AM', '11AM', '12PM', '1PM', '2PM'], datasets: [ { type: 'line', label: 'Focus Level', data: [90, 40, 30, 20, 10, 5], borderColor: '#22c55e', borderWidth: 2, tension: 0, stepped: true }, { type: 'bar', label: 'Notifications', data: [2, 15, 20, 25, 30, 45], backgroundColor: '#ef4444' } ] },
+                options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: true, labels:{color:'#888', font:{family:'Pixelify Sans'}} }, tooltip: retroTooltip }, scales: { x: { grid: {display: false} }, y: { grid: {color:'#222'} } } }
+            });
+
+            const ctxN = document.getElementById('chartNight').getContext('2d');
+            window.charts.night = new Chart(ctxN, {
+                type: 'line',
+                data: { labels: ['0m', '15m', '30m', '45m', '60m', '120m'], datasets: [{ label: 'Satisfaction', data: [90, 85, 40, 20, 10, 5], borderColor: '#6366f1', borderWidth: 3, stepped: true, fill: true, backgroundColor: 'rgba(99, 102, 241, 0.1)' }] },
+                options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, title: { display: true, text: 'SATISFACTION VS TIME', color: '#6366f1', font: {family: 'Pixelify Sans'} }, tooltip: retroTooltip }, scales: { x: { grid: {color:'#222'} }, y: { grid: {color:'#222'} } } }
+            });
+        }
+
+        // --- 6. OBSERVER ---
+        const observer = new IntersectionObserver((entries) => {
+            entries.forEach(entry => {
+                if(entry.isIntersecting) {
+                    document.querySelectorAll('.step').forEach(s => s.classList.remove('active'));
+                    entry.target.classList.add('active');
+                    
+                    const theme = entry.target.getAttribute('data-theme');
+                    const chartId = entry.target.getAttribute('data-chart');
+                    const index = entry.target.getAttribute('data-index');
+
+                    currentTheme = theme;
+                    updateAudio(theme);
+                    updateSidebar(theme); 
+                    
+                    if(theme === 'morning') initParticles(50, 'morning'); 
+                    else initParticles(40, 'circle');
+
+                    // Safe Chart Updates
+                    if(window.charts && chartId && index !== null) {
+                        const idxNum = parseInt(index);
+                        if(chartId === 'morning' && window.charts.morning) { 
+                            window.charts.morning.data.datasets[0].data = idxNum === 0 ? [15, 15, 15, 15] : [15, 95, 75, 60]; 
+                            window.charts.morning.update(); 
+                        }
+                        if(chartId === 'day' && window.charts.day) { 
+                            window.charts.day.data.datasets[0].data = idxNum === 0 ? [90, 90, 90, 90, 90, 90] : [90, 40, 30, 20, 10, 5];
+                            window.charts.day.data.datasets[1].data = idxNum === 0 ? [2, 5, 5, 5, 5, 5] : [2, 15, 25, 35, 45, 60]; 
+                            window.charts.day.update(); 
+                        }
+                        if(chartId === 'night' && window.charts.night) { 
+                            window.charts.night.data.datasets[0].data = idxNum === 0 ? [90, 90, 90, 90, 90, 90] : [90, 85, 40, 20, 10, 5]; 
+                            window.charts.night.update(); 
+                        }
+                    }
+
+                    const counter = entry.target.querySelector('.count-up');
+                    if (counter && !counter.classList.contains('counted')) {
+                        let start = 0, end = +counter.getAttribute('data-target');
+                        let duration = 1500, startTime = null;
+                        function step(timestamp) {
+                            if (!startTime) startTime = timestamp;
+                            let progress = Math.min((timestamp - startTime) / duration, 1);
+                            counter.innerHTML = Math.floor(progress * (end - start) + start) + counter.getAttribute('data-suffix');
+                            if (progress < 1) window.requestAnimationFrame(step);
+                        }
+                        window.requestAnimationFrame(step);
+                        counter.classList.add('counted');
+                    }
+                }
+            });
+        }, {threshold: 0.6});
+
+        document.querySelectorAll('.step').forEach(s => observer.observe(s));
+
+        // --- 7. TILT ---
+        document.addEventListener('mousemove', (e) => {
+            if(isMobile) return;
+            document.querySelectorAll('.tilt-card.active').forEach(card => {
+                const rect = card.getBoundingClientRect();
+                const x = e.clientX - rect.left; const y = e.clientY - rect.top;
+                card.style.transform = `perspective(1000px) rotateX(${((y - rect.height/2)/rect.height)*-10}deg) rotateY(${((x - rect.width/2)/rect.width)*10}deg)`;
+            });
+        });
+
+        // --- 8. SIDEBAR ---
+        const lenis = new Lenis({ duration: 1.2, smooth: true });
+        function raf(time) { lenis.raf(time); requestAnimationFrame(raf); }
+        requestAnimationFrame(raf);
+
+        function generateSidebar() {
+            const container = document.getElementById('sidebar-content');
+            const times = [
+                {t: '06:00 AM', theme: 'morning'}, {t: '07:30 AM', theme: 'morning'}, {t: '09:00 AM', theme: 'morning'},
+                {t: '12:00 PM', theme: 'day'}, {t: '02:00 PM', theme: 'day'}, {t: '05:00 PM', theme: 'day'},
+                {t: '09:00 PM', theme: 'night'}, {t: '11:00 PM', theme: 'night'}, {t: '02:00 AM', theme: 'night'}
+            ];
+            
+            container.innerHTML = `<div class="text-[10px] text-purple-500/50 font-mono tracking-widest mb-4">LOG_START</div>`;
+            times.forEach(item => {
+                container.innerHTML += `<div class="log-item text-[10px] text-purple-400 font-mono tracking-widest" data-log-theme="${item.theme}">${item.t}</div>`;
+            });
+            container.innerHTML += `<div class="mt-auto pb-4 pt-8 text-[10px] text-purple-500/50 font-mono">END_LOG</div>`;
+        }
+
+        function updateSidebar(currentTheme) {
+            document.querySelectorAll('.log-item').forEach(el => {
+                el.classList.remove('active-log');
+                if(el.getAttribute('data-log-theme') === currentTheme) {
+                    el.classList.add('active-log');
+                }
+            });
+        }
+
+    </script>
+</body>
+</html>
+      
